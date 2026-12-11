@@ -1,30 +1,24 @@
-// import reactLogo from "./assets/react.svg";
-// import viteLogo from "/vite.svg";
-import {
-  KeyboardEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import "@dotlottie/player-component";
-import "./App.css";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import { ACTIONS, EVENTS, Joyride } from "react-joyride";
+import type { EventData, Step } from "react-joyride";
 import { Cake } from "./components/Cake";
 import { CakeActions } from "./components/CakeActions";
 import { Name } from "./components/Name";
-import Joyride, { ACTIONS, CallBackProps } from "react-joyride";
+import { useBlowDetection } from "./hooks/useBlowDetection";
 
-// const version = import.meta.env.PACKAGE_VERSION;
+// The Lottie runtime is large, so it loads in its own chunk after first paint.
+const loadCelebration = () => import("./components/Celebration");
+const Celebration = lazy(loadCelebration);
 
-const src = new URL("/assets/hbd2.mp3", import.meta.url).href;
+const AUDIO_SRC = "/assets/hbd2.mp3";
 
-const steps = [
+const steps: Step[] = [
   {
     target: "#name",
     content: "This is the input to enter the name.",
     placement: "bottom",
-    disableBeacon: true,
+    skipBeacon: true,
   },
   {
     target: "#candle",
@@ -56,163 +50,89 @@ const steps = [
     content: "Change the name and click 'Share' to send the gift to anyone.",
     placement: "top",
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-] as any;
+];
 
-const sharedSteps = [
+const sharedSteps: Step[] = [
   {
     target: "#start",
     content: "Click here",
     placement: "top",
-    disableBeacon: true,
+    skipBeacon: true,
   },
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-] as any;
+];
+
+const joyrideStyles = {
+  buttonSkip: { outline: 0 },
+  buttonPrimary: { outline: 0 },
+};
+
+const params = new URLSearchParams(window.location.search);
+const initialShareMode = params.has("shared");
+const initialName = params.get("name") ?? "";
+
+const focusName = (input: HTMLInputElement | null) =>
+  setTimeout(() => input?.focus(), 0);
 
 function App() {
-  const [candleVisible, setCandleVisible] = useState(false);
-
-  const audioRef = useRef<HTMLAudioElement>(new Audio(src));
-  const microphoneStreamRef = useRef<MediaStream | undefined>(undefined);
-
+  const [candleVisible, setCandleVisible] = useState(initialShareMode);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [run, setRun] = useState(true);
-  const [shareMode, setShareMode] = useState(false);
+  const [name, setName] = useState(initialName);
+  const shareMode = initialShareMode;
 
-  const [name, setName] = useState("");
+  const audioRef = useRef<HTMLAudioElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const visibility = shareMode || playing
-
-  const lightCandle = useCallback(() => setCandleVisible(true), []);
-
-  const turnOffTheCandle = useCallback(() => setCandleVisible(false), []);
+  const showAnimations = shareMode || playing;
 
   const toggleLightCandle = useCallback(
-    () => setCandleVisible((prevState) => !prevState),
+    () => setCandleVisible((visible) => !visible),
     []
   );
 
-  const startAudio = useCallback(() => {
+  const start = useCallback(() => {
+    audioRef.current?.play();
     setPlaying(true);
-    audioRef.current.load();
-    audioRef.current.play();
     setPaused(false);
+    setCandleVisible(true);
   }, []);
 
   const pause = useCallback(() => {
-    audioRef.current.pause();
+    audioRef.current?.pause();
     setPaused(true);
   }, []);
 
-  const stopAudio = useCallback(() => {
-    setPlaying(false);
-    audioRef.current.pause();
-    audioRef.current.currentTime = 0;
-    setPaused(false);
-  }, []);
-
-  const start = useCallback(() => {
-    startAudio();
-    lightCandle();
-  }, [lightCandle, startAudio]);
-
   const stop = useCallback(() => {
-    stopAudio();
-    turnOffTheCandle();
-    setTimeout(() => {
-      nameRef.current ? nameRef.current.focus() : undefined;
-    }, 0);
-  }, [stopAudio, turnOffTheCandle]);
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    setPlaying(false);
+    setPaused(false);
+    setCandleVisible(false);
+    focusName(nameRef.current);
+  }, []);
 
-  const blowCandles = useCallback(async (stream: MediaStream) => {
-    try {
-      microphoneStreamRef.current = stream;
-
-      const audioContext = new AudioContext();
-      const source = audioContext.createMediaStreamSource(stream);
-      const analyser = audioContext.createAnalyser();
-      source.connect(analyser);
-      analyser.fftSize = 2048;
-
-      const bufferLength = analyser.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
-
-      const detectBlow = () => {
-        analyser.getByteFrequencyData(dataArray);
-        const average =
-          dataArray.reduce((acc, val) => acc + val, 0) / bufferLength;
-        const threshold = 43;
-
-        if (average > threshold) {
-          setCandleVisible(false);
-        }
-      };
-
-      setInterval(detectBlow, 100);
-    } catch (error) {
-      console.error("Error accessing microphone:", error);
+  const handleJoyrideEvent = useCallback((data: EventData) => {
+    if (data.type === EVENTS.TOUR_END || data.action === ACTIONS.CLOSE) {
+      setRun(false);
+      focusName(nameRef.current);
     }
   }, []);
 
-  const handleJoyrideCallback = useCallback(
-    (data: CallBackProps) => {
-      const { action } = data;
-      if (action === ACTIONS.RESET || action === ACTIONS.CLOSE) {
-        // do something
-        setRun(false);
-        setTimeout(() => {
-          nameRef.current ? nameRef.current.focus() : undefined;
-        }, 0);
-      }
-    },
-    [setRun]
-  );
-
-  const onEnded = useCallback(() => { }, []);
-
-  const onKeyPress = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      setTimeout(() => {
-        nameRef.current ? nameRef.current.blur() : undefined;
-      }, 0);
-    }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") event.currentTarget.blur();
   };
 
+  // Prefetch the animations so they are ready by the time the music starts.
   useEffect(() => {
-    (async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
-
-        if (stream) {
-          blowCandles(stream);
-        }
-      } catch (error) {
-        console.error("Error accessing microphone:", error);
-      }
-    })();
-
-    return () => {
-      if (microphoneStreamRef.current) {
-        microphoneStreamRef.current
-          .getTracks()
-          .forEach((track) => track.stop());
-      }
-    };
-  }, [blowCandles]);
-
-  useLayoutEffect(() => {
-    const queryString = window.location.search;
-    const urlParams = new URLSearchParams(queryString);
-    const sharedParam = urlParams.get("shared");
-    if (sharedParam) {
-      setCandleVisible(true);
-      setShareMode(true);
-    }
+    loadCelebration();
   }, []);
+
+  const blowOut = useCallback(() => setCandleVisible(false), []);
+  useBlowDetection(candleVisible, blowOut);
 
   return (
     <div
@@ -221,122 +141,37 @@ function App() {
         flexDirection: "column",
         height: "100dvh",
         justifyContent: "space-between",
-        // border: "1px solid red",
       }}
     >
       <Joyride
-        styles={{
-          options: {
-            zIndex: shareMode ? 10000 : -10000,
-          },
-          buttonSkip: {
-            outline: 0,
-          },
-          buttonNext: {
-            outline: 0,
-          },
-          buttonBack: {
-            outline: 0,
-          },
-          buttonClose: {
-            outline: 0,
-          },
-        }}
-        steps={sharedSteps}
+        steps={shareMode ? sharedSteps : steps}
         run={run}
-        showSkipButton
         continuous
-        callback={handleJoyrideCallback}
-        hideBackButton
-        hideCloseButton
-        showProgress
-        spotlightClicks
-      />
-      <Joyride
-        styles={{
-          options: {
-            zIndex: !shareMode ? 10000 : -10000,
-          },
-          buttonSkip: {
-            outline: 0,
-          },
-          buttonNext: {
-            outline: 0,
-          },
-          buttonBack: {
-            outline: 0,
-          },
-          buttonClose: {
-            outline: 0,
-          },
-        }}
-        steps={steps}
-        run={run}
-        showSkipButton
-        continuous
-        callback={handleJoyrideCallback}
-        hideBackButton
-        hideCloseButton
-        showProgress
-        spotlightClicks
+        onEvent={handleJoyrideEvent}
+        options={{ buttons: ["skip", "primary"], showProgress: true, zIndex: 10000 }}
+        styles={joyrideStyles}
       />
 
-      <audio {...{ src, ref: audioRef, preload: "auto", onEnded }} />
+      <audio src={AUDIO_SRC} ref={audioRef} preload="auto" />
 
       <div>
         <Name
-          {...{
-            ref: nameRef,
-            name,
-            setName,
-            shareMode,
-            playing,
-            run,
-            onKeyPress,
-          }}
+          ref={nameRef}
+          name={name}
+          setName={setName}
+          shareMode={shareMode}
+          playing={playing}
+          run={run}
+          onKeyDown={onKeyDown}
         />
-        <Cake {...{ candleVisible }} />
+        <Cake candleVisible={candleVisible} />
       </div>
 
-      <div
-        style={{
-          position: "absolute",
-          top: 0,
-          left: "50%",
-          transform: "translateX(-50%)",
-        }}
-      >
-        <dotlottie-player
-          src="/assets/hbd.lottie"
-          autoplay
-          loop
-          style={{
-            zIndex: 20,
-            visibility: visibility ? "visible" : "hidden",
-            width: 400,
-          }}
-        />
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          top: "25%",
-          left: "50%",
-          transform: "translateX(-50%)",
-        }}
-      >
-        <dotlottie-player
-          src="/assets/confetti.lottie"
-          autoplay
-          loop
-          style={{
-            zIndex: 30,
-            visibility: visibility ? "visible" : "hidden",
-            width: 400,
-          }}
-        />
-      </div>
+      {showAnimations && (
+        <Suspense>
+          <Celebration />
+        </Suspense>
+      )}
 
       <div
         style={{
@@ -347,31 +182,17 @@ function App() {
         }}
       >
         <CakeActions
-          {...{
-            run,
-            start,
-            pause,
-            stop,
-            toggleLightCandle,
-            setRun,
-            playing,
-            paused,
-            candleVisible,
-          }}
+          run={run}
+          start={start}
+          pause={pause}
+          stop={stop}
+          toggleLightCandle={toggleLightCandle}
+          setRun={setRun}
+          playing={playing}
+          paused={paused}
+          candleVisible={candleVisible}
         />
       </div>
-
-      {/* <div
-        style={{
-          position: "absolute",
-          bottom: "0%",
-          left: "50%",
-          transform: "translateX(-50%)",
-          display: "non",
-        }}
-      >
-        {version}
-      </div> */}
     </div>
   );
 }
