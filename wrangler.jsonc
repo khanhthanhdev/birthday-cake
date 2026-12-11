@@ -1,0 +1,38 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "birthday-cake",
+	"main": "./worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"observability": {
+		"enabled": true
+	},
+	// The app itself is static files; only uploads and media reach the Worker.
+	"assets": {
+		"run_worker_first": [
+			"/api/*",
+			"/media/*"
+		]
+	},
+	// Uploaded photos, songs and voice messages. Expire them with:
+	// npx wrangler r2 bucket lifecycle add birthday-cake-media expire-media --expire-days 60
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "birthday-cake-media"
+		},
+		{
+			"bucket_name": "birthday-cake-media",
+			"binding": "birthday_cake_media"
+		}
+	],
+	"ratelimits": [
+		{
+			"name": "UPLOAD_LIMITER",
+			"namespace_id": "1001",
+			"simple": {
+				"limit": 10,
+				"period": 60
+			}
+		}
+	]
+}

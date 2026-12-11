@@ -1,30 +1,50 @@
-# React + TypeScript + Vite
+# Birthday Cake
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A birthday card you send as a link. The sender designs a cake, adds a photo, a song or a voice message, and shares the link. The recipient lights the candles and blows them out into the microphone.
 
-Currently, two official plugins are available:
+The app is a static React site served by a Cloudflare Worker. The Worker also stores uploaded photos, songs and voice messages in Cloudflare R2.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Develop
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: "latest",
-    sourceType: "module",
-    project: ["./tsconfig.json", "./tsconfig.node.json"],
-    tsconfigRootDir: __dirname,
-  },
-};
+```sh
+npm install
+npm run dev
 ```
 
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
+`npm run dev` runs the Worker and a local R2 bucket inside Vite, so uploads work offline. Local files live in `.wrangler/`.
+
+After changing `wrangler.jsonc`, regenerate the Worker's types with `npm run cf-typegen`.
+
+## Share links
+
+A link carries the whole cake in its `c` parameter, packed into a few bytes and written in base64url. Uploaded files appear in it as 6-byte IDs. [`src/cake.ts`](src/cake.ts) documents the format. Links from before short links, with `name`, `sponge` and similar parameters, still open.
+
+## Set up Cloudflare (once)
+
+1. Create the bucket, and expire uploads after 60 days so storage stays small:
+
+   ```sh
+   npx wrangler login
+   npx wrangler r2 bucket create birthday-cake-media
+   npx wrangler r2 bucket lifecycle add birthday-cake-media expire-media --expire-days 60
+   ```
+
+2. Turn on the human check for uploads. In the Cloudflare dashboard, open Turnstile, add a widget for your domain in "Invisible" or "Managed" mode, then:
+   - store its secret key in the Worker: `npx wrangler secret put TURNSTILE_SECRET_KEY`
+   - add its site key as a GitHub Actions variable named `TURNSTILE_SITE_KEY`
+
+   Without these, uploads work but skip the check.
+
+3. For deploys from GitHub, add these repository secrets:
+   - `CLOUDFLARE_API_TOKEN`, a token made from the "Edit Cloudflare Workers" template
+   - `CLOUDFLARE_ACCOUNT_ID`
+
+## Deploy
+
+Pushing a tag deploys to production through `.github/workflows/deploy.yml`. To deploy from your machine instead:
+
+```sh
+VITE_TURNSTILE_SITE_KEY=<site key> npm run deploy
+```
+
+Uploads are limited to 10 a minute per visitor, 5 MB per photo and 10 MB per song or voice message.

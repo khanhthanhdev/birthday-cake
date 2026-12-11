@@ -38,21 +38,15 @@ export const Name = ({
   run,
   onKeyDown,
 }: NameProps) => {
-  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setName(value);
-    const url = new URL(window.location.href);
-    url.searchParams.set("name", value);
-    window.history.replaceState(null, "", url);
-  };
+  const onChange = (e: ChangeEvent<HTMLInputElement>) => setName(e.target.value);
 
   const locked = shareMode || playing;
 
   return (
     <div
+      className="name-bar"
       style={{
         position: "absolute",
-        top: "25%",
         left: "50%",
         transform: "translateX(-50%)",
         display: "flex",

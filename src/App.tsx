@@ -2,16 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { KeyboardEvent } from "react";
 import { ACTIONS, EVENTS, Joyride } from "react-joyride";
 import type { EventData, Step } from "react-joyride";
+import { toast } from "react-toastify";
+import { decodeCake, DEFAULT_CONFIG, encodeCake, readConfig, SONGS } from "./cake";
+import type { CakeConfig } from "./cake";
 import { Cake } from "./components/Cake";
 import { CakeActions } from "./components/CakeActions";
+import { CustomizePanel } from "./components/CustomizePanel";
 import { Name } from "./components/Name";
 import { useBlowDetection } from "./hooks/useBlowDetection";
+import { mediaUrl } from "./media";
 
 // The Lottie runtime is large, so it loads in its own chunk after first paint.
 const loadCelebration = () => import("./components/Celebration");
 const Celebration = lazy(loadCelebration);
-
-const AUDIO_SRC = "/assets/hbd2.mp3";
 
 const steps: Step[] = [
   {
@@ -46,6 +49,12 @@ const steps: Step[] = [
     placement: "top",
   },
   {
+    target: "#customize",
+    content:
+      "Press customize to choose the flavor, candles, layers, topping and message, or add a photo, your own song or a voice message.",
+    placement: "top",
+  },
+  {
     target: "#share",
     content: "Change the name and click 'Share' to send the gift to anyone.",
     placement: "top",
@@ -66,9 +75,14 @@ const joyrideStyles = {
   buttonPrimary: { outline: 0 },
 };
 
+// Short links keep everything in `c`; long-form links from before still work.
 const params = new URLSearchParams(window.location.search);
-const initialShareMode = params.has("shared");
-const initialName = params.get("name") ?? "";
+const initial = decodeCake(params.get("c")) ?? {
+  shared: params.has("shared"),
+  name: params.get("name") ?? "",
+  config: readConfig(params),
+};
+const initialShareMode = initial.shared;
 
 const focusName = (input: HTMLInputElement | null) =>
   setTimeout(() => input?.focus(), 0);
@@ -78,25 +92,91 @@ function App() {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [run, setRun] = useState(true);
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(initial.name);
+  const [config, setConfig] = useState(initial.config);
+  const [customizing, setCustomizing] = useState(false);
+  // An uploaded song that failed to load, usually because it expired.
+  const [brokenAudio, setBrokenAudio] = useState("");
   const shareMode = initialShareMode;
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const voiceRef = useRef<HTMLAudioElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   const showAnimations = shareMode || playing;
+  const songSrc =
+    config.audio && config.audio !== brokenAudio
+      ? mediaUrl(config.audio)
+      : SONGS.find((song) => song.id === config.song)?.src;
+
+  // Blowing out the candles pauses the song and plays the voice message.
+  const candlesOut = useCallback(() => {
+    setCandleVisible(false);
+    const voice = voiceRef.current;
+    if (!voice) return;
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      audio.pause();
+      setPaused(true);
+    }
+    voice.currentTime = 0;
+    void voice.play().catch(() => {});
+  }, []);
 
   const toggleLightCandle = useCallback(
-    () => setCandleVisible((visible) => !visible),
-    []
+    () => (candleVisible ? candlesOut() : setCandleVisible(true)),
+    [candleVisible, candlesOut]
   );
 
   const start = useCallback(() => {
     audioRef.current?.play();
+    // Phones only let audio play without a tap once it has played from a tap,
+    // so unlock the voice message now, silently.
+    const voice = voiceRef.current;
+    if (voice?.paused) {
+      voice.muted = true;
+      void voice
+        .play()
+        .then(() => {
+          voice.pause();
+          voice.currentTime = 0;
+        })
+        .catch(() => {})
+        .finally(() => (voice.muted = false));
+    }
     setPlaying(true);
     setPaused(false);
     setCandleVisible(true);
+    setCustomizing(false);
   }, []);
+
+  const updateConfig = useCallback(
+    (changes: Partial<CakeConfig>) => setConfig((current) => ({ ...current, ...changes })),
+    []
+  );
+
+  // The address bar keeps the sender's short link up to date, so reloading keeps the cake.
+  useEffect(() => {
+    if (shareMode) return;
+    const url = new URL(window.location.href);
+    const empty = !name && JSON.stringify(config) === JSON.stringify(DEFAULT_CONFIG);
+    url.search = empty ? "" : `?c=${encodeCake({ shared: false, name, config })}`;
+    window.history.replaceState(null, "", url);
+  }, [shareMode, name, config]);
+
+  const share = useCallback(async () => {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set("c", encodeCake({ shared: true, name, config }));
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast("Copied to clipboard!");
+    } catch {
+      toast.error("Could not copy the link.");
+    }
+  }, [name, config]);
+
+  const toggleCustomize = useCallback(() => setCustomizing((open) => !open), []);
+  const closeCustomize = useCallback(() => setCustomizing(false), []);
 
   const pause = useCallback(() => {
     audioRef.current?.pause();
@@ -109,6 +189,7 @@ function App() {
       audio.pause();
       audio.currentTime = 0;
     }
+    voiceRef.current?.pause();
     setPlaying(false);
     setPaused(false);
     setCandleVisible(false);
@@ -131,11 +212,11 @@ function App() {
     loadCelebration();
   }, []);
 
-  const blowOut = useCallback(() => setCandleVisible(false), []);
-  useBlowDetection(candleVisible, blowOut);
+  useBlowDetection(candleVisible, candlesOut);
 
   return (
     <div
+      className={customizing ? "customizing" : undefined}
       style={{
         display: "flex",
         flexDirection: "column",
@@ -152,7 +233,13 @@ function App() {
         styles={joyrideStyles}
       />
 
-      <audio src={AUDIO_SRC} ref={audioRef} preload="auto" />
+      <audio
+        src={songSrc}
+        ref={audioRef}
+        preload="auto"
+        onError={() => setBrokenAudio(config.audio)}
+      />
+      {config.voice && <audio src={mediaUrl(config.voice)} ref={voiceRef} preload="auto" />}
 
       <div>
         <Name
@@ -164,8 +251,12 @@ function App() {
           run={run}
           onKeyDown={onKeyDown}
         />
-        <Cake candleVisible={candleVisible} />
+        <Cake config={config} candleVisible={candleVisible} />
       </div>
+
+      {customizing && (
+        <CustomizePanel config={config} onChange={updateConfig} onClose={closeCustomize} />
+      )}
 
       {showAnimations && (
         <Suspense>
@@ -187,6 +278,9 @@ function App() {
           pause={pause}
           stop={stop}
           toggleLightCandle={toggleLightCandle}
+          toggleCustomize={shareMode ? undefined : toggleCustomize}
+          share={share}
+          customizing={customizing}
           setRun={setRun}
           playing={playing}
           paused={paused}

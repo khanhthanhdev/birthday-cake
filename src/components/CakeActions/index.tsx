@@ -1,5 +1,6 @@
 import type { CSSProperties, Dispatch, SetStateAction } from "react";
 import {
+  TbAdjustments,
   TbFlame,
   TbFlameOff,
   TbInfoCircleFilled,
@@ -8,7 +9,6 @@ import {
   TbPlayerStopFilled,
   TbShare3,
 } from "react-icons/tb";
-import { toast } from "react-toastify";
 
 const buttonStyle: CSSProperties = {
   color: "#ffffff",
@@ -26,22 +26,15 @@ interface CakeActionsProps {
   pause: () => void;
   stop: () => void;
   toggleLightCandle: () => void;
+  /** Missing on shared links, where the recipient cannot change the cake. */
+  toggleCustomize?: () => void;
+  share: () => void;
+  customizing: boolean;
   setRun: Dispatch<SetStateAction<boolean>>;
   playing: boolean;
   paused: boolean;
   candleVisible: boolean;
 }
-
-const share = async () => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("shared", "true");
-  try {
-    await navigator.clipboard.writeText(url.href);
-    toast("Copied to clipboard!");
-  } catch {
-    toast.error("Could not copy the link.");
-  }
-};
 
 export const CakeActions = ({
   run,
@@ -49,6 +42,9 @@ export const CakeActions = ({
   pause,
   stop,
   toggleLightCandle,
+  toggleCustomize,
+  share,
+  customizing,
   setRun,
   playing,
   paused,
@@ -93,6 +89,18 @@ export const CakeActions = ({
       >
         {candleVisible ? <TbFlameOff /> : <TbFlame />}
       </button>
+      {toggleCustomize && (run || !playing) && (
+        <button
+          id="customize"
+          style={buttonStyle}
+          onClick={toggleCustomize}
+          disabled={run}
+          aria-pressed={customizing}
+          aria-label="Customize cake"
+        >
+          <TbAdjustments />
+        </button>
+      )}
       {!run && !playing && (
         <button id="user-guide" style={buttonStyle} onClick={() => setRun(true)}>
           <TbInfoCircleFilled />
