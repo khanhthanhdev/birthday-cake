@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { TbX } from "react-icons/tb";
 import type { CakeConfig } from "../../cake";
+import { playMusicBox } from "./musicBoxTune";
+import type { Tune } from "./musicBoxTune";
 import type { GiftScene } from "./scene/stage";
 
 // closed: waiting for a tap. opening: the wrapping comes off. note: the
@@ -28,8 +30,12 @@ interface GiftProps {
   name: string;
   /** The sender is trying the gift out, and can close it without opening it. */
   preview: boolean;
-  /** Called on the tap that opens the gift, so the music can start with it. */
-  onOpen: () => void;
+  /**
+   * Called on the tap that opens the gift, so the music can start with it.
+   * `ownTune` is true when the gift plays a tune of its own, and the song
+   * should wait until the cake shows.
+   */
+  onOpen: (ownTune: boolean) => void;
   /** Called once the gift is out of the way and the cake shows. */
   onDone: () => void;
 }
@@ -42,12 +48,21 @@ export const Gift = ({ config, name, preview, onOpen, onDone }: GiftProps) => {
   const scene = useRef<GiftScene | null>(null);
   // The gift was tapped, perhaps before its scene had loaded.
   const tapped = useRef(false);
+  const tune = useRef<Tune | null>(null);
 
   const gift = config.gift === "none" ? "box" : config.gift;
   const { candle, icing, sponge, sender } = config;
   const letter = config.letter || DEFAULT_NOTE;
-  // A card or an envelope always has something to read inside.
-  const hasNote = gift === "card" || gift === "envelope" || !!config.letter || !!sender;
+  // A card or an envelope always has something to read inside. A music box
+  // always waits for the reader too, so its tune is not cut short.
+  const hasNote =
+    gift === "card" || gift === "envelope" || gift === "musicbox" || !!config.letter || !!sender;
+
+  // The tune fades as the gift goes, or if it is closed mid-tune.
+  useEffect(() => {
+    if (stage === "leaving") tune.current?.stop();
+  }, [stage]);
+  useEffect(() => () => tune.current?.stop(), []);
 
   // The scene brings three.js with it, so it loads only when a gift is shown.
   useEffect(() => {
@@ -97,7 +112,9 @@ export const Gift = ({ config, name, preview, onOpen, onDone }: GiftProps) => {
   const open = () => {
     tapped.current = true;
     scene.current?.open();
-    onOpen();
+    // The music box plays as its turntable comes up out of the box.
+    if (gift === "musicbox") tune.current = playMusicBox(0.45);
+    onOpen(!!tune.current);
     setStage("opening");
   };
 

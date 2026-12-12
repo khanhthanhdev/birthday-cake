@@ -117,6 +117,21 @@ const markTourSeen = () => {
 const focusName = (input: HTMLInputElement | null) =>
   setTimeout(() => input?.focus(), 0);
 
+// Phones only let audio play without a tap once it has played from a tap, so
+// this plays `media` silently for a moment, from the tap, to allow it later.
+const unlock = (media: HTMLAudioElement | null) => {
+  if (!media?.paused) return;
+  media.muted = true;
+  void media
+    .play()
+    .then(() => {
+      media.pause();
+      media.currentTime = 0;
+    })
+    .catch(() => {})
+    .finally(() => (media.muted = false));
+};
+
 function App() {
   const [candleVisible, setCandleVisible] = useState(initialShareMode && !initialWrapped);
   const [playing, setPlaying] = useState(false);
@@ -136,6 +151,8 @@ function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const voiceRef = useRef<HTMLAudioElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  // The song is held back until the gift is gone.
+  const songWaiting = useRef(false);
 
   const showAnimations = playing || (shareMode && !wrapped);
   const celebrating = shareMode || playing;
@@ -172,28 +189,20 @@ function App() {
     setWished(false);
   }, [candleVisible, candlesOut]);
 
-  const start = useCallback(() => {
-    audioRef.current?.play();
-    // Phones only let audio play without a tap once it has played from a tap,
-    // so unlock the voice message now, silently.
-    const voice = voiceRef.current;
-    if (voice?.paused) {
-      voice.muted = true;
-      void voice
-        .play()
-        .then(() => {
-          voice.pause();
-          voice.currentTime = 0;
-        })
-        .catch(() => {})
-        .finally(() => (voice.muted = false));
-    }
+  // Starts the party. With `songWaits` the song holds off until the gift is
+  // gone, as a music box plays its own tune first.
+  const begin = useCallback((songWaits: boolean) => {
+    songWaiting.current = songWaits;
+    if (songWaits) unlock(audioRef.current);
+    else audioRef.current?.play();
+    unlock(voiceRef.current);
     setPlaying(true);
     setPaused(false);
     setCandleVisible(true);
     setWished(false);
     setCustomizing(false);
   }, []);
+  const start = useCallback(() => begin(false), [begin]);
 
   const updateConfig = useCallback(
     (changes: Partial<CakeConfig>) => setConfig((current) => ({ ...current, ...changes })),
@@ -236,6 +245,7 @@ function App() {
       audio.currentTime = 0;
     }
     voiceRef.current?.pause();
+    songWaiting.current = false;
     setPlaying(false);
     setPaused(false);
     setCandleVisible(false);
@@ -253,7 +263,13 @@ function App() {
     setCustomizing(false);
     setWrapped(true);
   }, [reset]);
-  const unwrap = useCallback(() => setWrapped(false), []);
+  const unwrap = useCallback(() => {
+    setWrapped(false);
+    if (songWaiting.current) {
+      songWaiting.current = false;
+      void audioRef.current?.play().catch(() => {});
+    }
+  }, []);
 
   const handleJoyrideEvent = useCallback((data: EventData) => {
     if (data.type === EVENTS.TOUR_END || data.action === ACTIONS.CLOSE) {
@@ -364,7 +380,7 @@ function App() {
       </div>
 
       {wrapped && config.gift !== "none" && (
-        <Gift config={config} name={name} preview={!shareMode} onOpen={start} onDone={unwrap} />
+        <Gift config={config} name={name} preview={!shareMode} onOpen={begin} onDone={unwrap} />
       )}
     </div>
   );
