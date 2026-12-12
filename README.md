@@ -41,7 +41,7 @@ A link carries the whole cake in its `c` parameter, packed into a few bytes and 
 
 ## Deploy
 
-Pushing a tag deploys to production through `.github/workflows/deploy.yml`. To deploy from your machine instead:
+The app is served at `cake4you.<account subdomain>.workers.dev`, after the Worker's name in `wrangler.jsonc`. Pushing a tag deploys to production through `.github/workflows/deploy.yml`. To deploy from your machine instead:
 
 ```sh
 VITE_TURNSTILE_SITE_KEY=<site key> npm run deploy

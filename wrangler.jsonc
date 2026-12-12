@@ -1,6 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "birthday-cake",
+	// Also the address: cake4you.<account subdomain>.workers.dev.
+	"name": "cake4you",
 	"main": "./worker/index.ts",
 	"compatibility_date": "2026-12-01",
 	"observability": {
