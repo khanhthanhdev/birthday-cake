@@ -5,10 +5,11 @@ import { CanvasTexture, Color, RepeatWrapping, SRGBColorSpace } from "three";
 
 type Draw = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
-// Cambria and Segoe UI have the Vietnamese letters that Georgia and Brush Script lack.
-const SERIF = 'Cambria, "Times New Roman", Times, serif';
-const SANS = 'system-ui, "Segoe UI", Roboto, sans-serif';
-const SCRIPT = '"Brush Script MT", "Segoe Script", cursive';
+// The app's own fonts, which have Vietnamese letters. The gift loads them
+// before it draws (SCENE_FONTS in ../index.tsx); keep the two in step.
+const SERIF = 'Lora, Cambria, "Times New Roman", serif';
+const SANS = '"Be Vietnam Pro", system-ui, sans-serif';
+const SCRIPT = '"Dancing Script", cursive';
 const INK = "#2e2420";
 const PARTY_COLORS = ["#ff5d8f", "#ffd23f", "#3bceac", "#5e8bff", "#ff8c42", "#b085f5"];
 
@@ -213,7 +214,7 @@ export const cardCover = (cover: string, ink: string, name: string, cake: CakeCo
     ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
     ctx.shadowBlur = 12;
     ctx.shadowOffsetY = 4;
-    ctx.font = `170px ${SCRIPT}`;
+    ctx.font = `700 170px ${SCRIPT}`;
     ctx.fillText("Happy", w / 2, 880);
     ctx.fillText("Birthday", w / 2, 1050);
     if (name) {

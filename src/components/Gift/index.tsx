@@ -22,6 +22,15 @@ const OPENING_MS = {
 const LEAVING_MS = 600;
 
 const DEFAULT_NOTE = "Wishing you the happiest of birthdays. Make a wish!";
+// The fonts the gift's pictures are drawn in (see scene/textures.ts). A
+// canvas draws with whatever font is ready, so the scene waits for them.
+const SCENE_FONTS = [
+  "700 40px 'Dancing Script'",
+  "400 40px Lora",
+  "italic 400 40px Lora",
+  "700 40px Lora",
+  "600 40px 'Be Vietnam Pro'",
+];
 // Shown in place of the 3D gift where WebGL is unavailable.
 const FLAT = { box: "🎁", card: "💌", envelope: "✉️", balloon: "🎈", musicbox: "🎶", fireworks: "🎆" };
 
@@ -70,8 +79,13 @@ export const Gift = ({ config, name, preview, onOpen, onDone }: GiftProps) => {
     if (!container) return;
     let gone = false;
     let made: GiftScene | undefined;
-    import("./scene/stage")
-      .then(({ createGiftScene }) => {
+    // Loading a font for the text it will draw also loads its Vietnamese letters.
+    const text = `Happy Birthday Dear ${name} ${sender} ${letter}`;
+    const fonts = Promise.all(SCENE_FONTS.map((font) => document.fonts.load(font, text))).catch(
+      () => {}
+    );
+    Promise.all([import("./scene/stage"), fonts])
+      .then(([{ createGiftScene }]) => {
         if (gone) return;
         made = createGiftScene(container, {
           gift,

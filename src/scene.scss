@@ -172,7 +172,8 @@ $scenes: (
     right: 0;
     bottom: 14px;
     left: 0;
-    font-family: "Brush Script MT", "Segoe Script", cursive;
+    font-family: "Dancing Script", cursive;
+    font-weight: 700;
     font-size: 3rem;
     line-height: 1;
     text-align: center;
@@ -200,7 +201,7 @@ $scenes: (
   outline: 0;
   background-color: rgba(black, 0.25);
   color: #fff4e0;
-  font-family: Montserrat, sans-serif;
+  font-family: inherit;
   font-size: 2rem;
   font-weight: bold;
   text-align: center;

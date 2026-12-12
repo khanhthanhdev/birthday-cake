@@ -3,7 +3,7 @@
 @use "sass:string";
 
 :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: "Be Vietnam Pro", system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
@@ -211,119 +211,65 @@ button:focus-visible {
   background: repeating-linear-gradient(-55deg, var(--candle) 0 6px, #fff 6px 10px);
 }
 
-// Toppings are positioned by the centre of their base on the icing.
+// Toppings are placed by the middle of their base on the icing (see
+// components/Cake/Toppings.tsx).
 .sprinkle {
   width: 3px;
   height: 9px;
   margin: -4px 0 0 -1px;
   border-radius: 2px;
+  background-image: linear-gradient(90deg, rgba(white, 0.55), transparent 55%, rgba(black, 0.15));
+  box-shadow: 0 1px 1px rgba(black, 0.2);
+
+  &.bead {
+    width: 5px;
+    height: 5px;
+    margin: -2px 0 0 -2px;
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 35% 30%, rgba(white, 0.8), transparent 45%);
+  }
 }
 
 .topping {
-  &.strawberries {
-    width: 18px;
-    height: 20px;
-    margin: -18px 0 0 -9px;
-    border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
-    background:
-      radial-gradient(circle, #ffe9a8 1px, transparent 1.5px) 0 0 / 6px 6px,
-      radial-gradient(circle at 35% 30%, #ff6b6b, #c8102e 70%);
-    &:before {
-      content: "";
-      position: absolute;
-      top: -4px;
-      left: 3px;
-      width: 12px;
-      height: 6px;
-      border-radius: 50%;
-      background-color: #3a9a3a;
-    }
+  overflow: visible;
+  pointer-events: none;
+
+  // Piped cream, in the icing's colour.
+  // Outlined in a deeper shade, so it stands out from the icing it is piped on.
+  .cream {
+    fill: color-mix(in srgb, var(--icing), white 30%);
+    stroke: color-mix(in srgb, var(--icing), black 22%);
+    stroke-width: 0.6;
+  }
+  .cream-low {
+    fill: color-mix(in srgb, var(--icing), black 7%);
+  }
+  .cream-high {
+    fill: color-mix(in srgb, var(--icing), white 70%);
+  }
+  .cream-ridge {
+    fill: none;
+    stroke: color-mix(in srgb, var(--icing), black 20%);
+    stroke-width: 0.7;
+    stroke-linecap: round;
   }
 
-  &.cherries {
-    width: 14px;
-    height: 14px;
-    margin: -13px 0 0 -7px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #ff7a8a, #b0001e 65%, #6d0012);
-    &:before {
-      content: "";
-      position: absolute;
-      top: -9px;
-      left: 7px;
-      width: 2px;
-      height: 11px;
-      border-radius: 1px;
-      background-color: #4e7d2b;
-      transform: rotate(18deg);
-    }
+  // A macaron's shells and feet, in its own --tint.
+  .shell {
+    fill: color-mix(in srgb, var(--tint), white 12%);
   }
+  .shell-dark {
+    fill: color-mix(in srgb, var(--tint), black 10%);
+  }
+  .shell-foot {
+    fill: color-mix(in srgb, var(--tint), white 40%);
+  }
+}
 
-  &.chips {
-    width: 10px;
-    height: 10px;
-    margin: -9px 0 0 -5px;
-    border-radius: 0 50% 50% 50%;
-    background: linear-gradient(135deg, #6b3f1f, #2e1a0b);
-    transform: rotate(45deg);
-  }
-
-  &.blueberries {
-    width: 12px;
-    height: 12px;
-    margin: -11px 0 0 -6px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #8fa0e6, #2f3c94 60%, #161c4d);
-    &:before {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 4px;
-      width: 4px;
-      height: 3px;
-      border-radius: 50%;
-      background-color: #161c4d;
-    }
-  }
-
-  // Two shells in the colour of --tint, with cream between them.
-  &.macarons {
-    width: 22px;
-    height: 14px;
-    margin: -13px 0 0 -11px;
-    border-radius: 50% / 45%;
-    background: linear-gradient(
-      shade(var(--tint), 4) 0 38%,
-      #fff7e6 38% 60%,
-      shade(var(--tint), -8) 60%
-    );
-  }
-
-  // A piped rosette, seen from the same angle as the icing.
-  &.roses {
-    width: 22px;
-    height: 16px;
-    margin: -13px 0 0 -11px;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 50% 45%,
-      #ffb3c6 0 14%,
-      #e8527a 15% 30%,
-      #ff8fab 31% 48%,
-      #d93f6a 49% 64%,
-      #ff7fa0 65%
-    );
-    &:before {
-      content: "";
-      position: absolute;
-      bottom: -2px;
-      left: -4px;
-      width: 9px;
-      height: 6px;
-      border-radius: 0 60% 0 60%;
-      background-color: #3a9a3a;
-    }
-  }
+// Holds the toppings' shared gradients; takes no room.
+.topping-defs {
+  width: 0;
+  height: 0;
 }
 
 .cake-message {
@@ -331,8 +277,9 @@ button:focus-visible {
   left: 0;
   width: 250px;
   overflow: hidden;
-  font-family: "Brush Script MT", "Segoe Script", cursive;
+  font-family: "Dancing Script", cursive;
   font-size: 22px;
+  font-weight: 700;
   line-height: 30px;
   text-align: center;
   white-space: nowrap;

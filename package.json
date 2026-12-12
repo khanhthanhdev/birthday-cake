@@ -12,6 +12,9 @@
     "cf-typegen": "wrangler types worker/worker-configuration.d.ts"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
     "@lottiefiles/dotlottie-react": "^0.22.3",
     "@lottiefiles/dotlottie-web": "^0.83.2",
     "react": "^19.3.1",
