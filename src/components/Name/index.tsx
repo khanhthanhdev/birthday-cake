@@ -1,11 +1,4 @@
-import type {
-  ChangeEvent,
-  CSSProperties,
-  Dispatch,
-  KeyboardEventHandler,
-  Ref,
-  SetStateAction,
-} from "react";
+import type { ChangeEvent, Dispatch, KeyboardEventHandler, Ref, SetStateAction } from "react";
 
 interface NameProps {
   ref: Ref<HTMLInputElement>;
@@ -16,18 +9,6 @@ interface NameProps {
   run: boolean;
   onKeyDown: KeyboardEventHandler<HTMLInputElement>;
 }
-
-const inputStyle: CSSProperties = {
-  fontFamily: "Montserrat, sans-serif",
-  fontWeight: "bold",
-  fontSize: "2rem",
-  color: "#f0e4d0",
-  opacity: 0.9,
-  border: 0,
-  outline: 0,
-  backgroundColor: "#000000",
-  width: 400,
-};
 
 export const Name = ({
   ref,
@@ -40,35 +21,16 @@ export const Name = ({
 }: NameProps) => {
   const onChange = (e: ChangeEvent<HTMLInputElement>) => setName(e.target.value);
 
+  // Once the party starts the name is a title, not a field.
   const locked = shareMode || playing;
 
   return (
-    <div
-      className="name-bar"
-      style={{
-        position: "absolute",
-        left: "50%",
-        transform: "translateX(-50%)",
-        display: "flex",
-        justifyContent: "center",
-        width: "100dvw",
-        zIndex: 40,
-      }}
-    >
+    <div className="name-bar">
       <input
         id="name"
         ref={ref}
-        style={
-          locked
-            ? {
-                ...inputStyle,
-                appearance: "none",
-                backgroundColor: "transparent",
-                textAlign: "center",
-                display: name.length > 0 ? "block" : "none",
-              }
-            : inputStyle
-        }
+        className={locked ? "name-input locked" : "name-input"}
+        hidden={locked && !name}
         value={name}
         onChange={onChange}
         onKeyDown={onKeyDown}
@@ -76,7 +38,8 @@ export const Name = ({
         readOnly={locked || run}
         spellCheck={false}
         autoFocus
-        placeholder="Enter your name"
+        placeholder="Who is the cake for?"
+        aria-label="Name of the birthday person"
       />
     </div>
   );

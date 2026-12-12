@@ -7,9 +7,10 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
+  // Every backdrop is dark, whatever the system theme.
+  color-scheme: dark;
   color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  background-color: #07080f;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -42,20 +43,6 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-}
-
-body {
-  background-color: #333;
-}
-
 // Shifts the lightness of a runtime colour such as var(--sponge) by $amount
 // percentage points, like color.adjust does for compile-time colours.
 @function shade($color, $amount) {
@@ -75,15 +62,22 @@ body {
   box-shadow: $shadows;
 }
 
+// Stands on the bottom of .cake-wrap, in front of the balloons.
 .cake {
+  --candle-w: 16px;
+  --candle-h: 50px;
   position: absolute;
+  z-index: 1;
   width: 250px;
   height: 200px;
-  top: 50%;
+  bottom: 10px;
   left: 50%;
-  margin-top: -70px;
   margin-left: -125px;
-  transition: top 0.3s;
+
+  &.candles-slim {
+    --candle-w: 8px;
+    --candle-h: 62px;
+  }
 }
 
 .cake-top {
@@ -101,7 +95,7 @@ body {
   position: absolute;
   bottom: -10px;
   left: -10px;
-  background-color: #ccc;
+  background: radial-gradient(ellipse at 50% 35%, #f2f2f2, #ccc 70%);
   border-radius: 50%;
   box-shadow:
     0 2px 0 color.adjust(#ccc, $lightness: -10%),
@@ -177,21 +171,44 @@ body {
   border-bottom-right-radius: 40px;
 }
 
+// Positioned by the centre of its base on the icing.
 .candle {
-  background-color: var(--candle);
-  width: 16px;
-  height: 50px;
-  border-radius: 8px / 4px;
+  background: linear-gradient(
+    90deg,
+    shade(var(--candle), 8),
+    var(--candle) 45%,
+    shade(var(--candle), -8)
+  );
+  width: var(--candle-w);
+  height: var(--candle-h);
+  margin: calc(var(--candle-h) * -1) 0 0 calc(var(--candle-w) / -2);
+  border-radius: calc(var(--candle-w) / 2) / 4px;
   &:before {
     content: "";
     position: absolute;
     top: 0;
     left: 0;
-    width: 16px;
-    height: 8px;
+    width: 100%;
+    height: calc(var(--candle-w) / 2);
     border-radius: 50%;
     background-color: shade(var(--candle), 10);
   }
+  // The wick.
+  &:after {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 2px;
+    height: 7px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background-color: #2b2118;
+  }
+}
+
+.candles-striped .candle {
+  background: repeating-linear-gradient(-55deg, var(--candle) 0 6px, #fff 6px 10px);
 }
 
 // Toppings are positioned by the centre of their base on the icing.
@@ -250,6 +267,63 @@ body {
     background: linear-gradient(135deg, #6b3f1f, #2e1a0b);
     transform: rotate(45deg);
   }
+
+  &.blueberries {
+    width: 12px;
+    height: 12px;
+    margin: -11px 0 0 -6px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #8fa0e6, #2f3c94 60%, #161c4d);
+    &:before {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      width: 4px;
+      height: 3px;
+      border-radius: 50%;
+      background-color: #161c4d;
+    }
+  }
+
+  // Two shells in the colour of --tint, with cream between them.
+  &.macarons {
+    width: 22px;
+    height: 14px;
+    margin: -13px 0 0 -11px;
+    border-radius: 50% / 45%;
+    background: linear-gradient(
+      shade(var(--tint), 4) 0 38%,
+      #fff7e6 38% 60%,
+      shade(var(--tint), -8) 60%
+    );
+  }
+
+  // A piped rosette, seen from the same angle as the icing.
+  &.roses {
+    width: 22px;
+    height: 16px;
+    margin: -13px 0 0 -11px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 45%,
+      #ffb3c6 0 14%,
+      #e8527a 15% 30%,
+      #ff8fab 31% 48%,
+      #d93f6a 49% 64%,
+      #ff7fa0 65%
+    );
+    &:before {
+      content: "";
+      position: absolute;
+      bottom: -2px;
+      left: -4px;
+      width: 9px;
+      height: 6px;
+      border-radius: 0 60% 0 60%;
+      background-color: #3a9a3a;
+    }
+  }
 }
 
 .cake-message {
@@ -268,9 +342,30 @@ body {
     0 0 3px shade(var(--sponge), -15);
 }
 
+// A puff left behind by a candle that has just gone out.
+.smoke {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background-color: rgba(220, 220, 220, 0.7);
+  filter: blur(2px);
+  animation: smoke 1.6s ease-out forwards;
+}
+
+@keyframes smoke {
+  to {
+    opacity: 0;
+    transform: translate(8px, -60px) scale(4);
+  }
+}
+
 .flame {
   position: absolute;
-  background-color: orange;
+  background: radial-gradient(ellipse at 50% 78%, #fff7c2 0 12%, #ffd34d 35%, orange 65%, #ff6a00);
   width: 15px;
   height: 35px;
   border-radius: 10px 10px 10px 10px / 25px 25px 10px 10px;
@@ -330,11 +425,6 @@ body {
   }
 }
 
-.name-bar {
-  top: 25%;
-  transition: top 0.3s;
-}
-
 .customize-panel {
   position: fixed;
   z-index: 50;
@@ -345,8 +435,10 @@ body {
   box-sizing: border-box;
   overflow-y: auto;
   padding: 16px 20px 20px;
+  border: 1px solid rgba(white, 0.1);
   border-radius: 16px;
-  background-color: #1a1a1a;
+  background-color: rgba(22, 22, 30, 0.92);
+  backdrop-filter: blur(14px);
   box-shadow: 0 10px 40px rgba(black, 0.5);
   color: #f0e4d0;
   font-size: 0.875rem;
@@ -374,7 +466,9 @@ body {
     opacity: 0.6;
   }
 
-  input[type="text"] {
+  input[type="text"],
+  textarea {
+    display: block;
     width: 100%;
     box-sizing: border-box;
     padding: 8px 12px;
@@ -383,6 +477,16 @@ body {
     background-color: #2a2a2a;
     color: inherit;
     font: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  // A count beside a heading, such as letters used.
+  h3 span {
+    float: right;
+    letter-spacing: 0;
   }
 
   input[type="range"] {
@@ -396,6 +500,38 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  // A second row in the same section.
+  & + & {
+    margin-top: 8px;
+  }
+}
+
+.customize-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: #2a2a2a;
+
+  button {
+    flex: 1;
+    padding: 6px 0;
+    border: 0;
+    border-radius: 999px;
+    background-color: transparent;
+    color: inherit;
+    font-size: 0.8125rem;
+    &[aria-selected="true"] {
+      background-color: #f0e4d0;
+      color: #1a1a1a;
+    }
+  }
+}
+
+// A backdrop's swatch, in the colours its scene class sets.
+.swatch[class*="scene-"] {
+  background: radial-gradient(circle at 50% 40%, var(--bg-glow), var(--bg-deep));
 }
 
 .customize-panel button.chip,
@@ -455,12 +591,23 @@ body {
     max-height: 48dvh;
     border-radius: 16px 16px 0 0;
   }
+  // The party squeezes into the space above the sheet: it sits on the sheet's
+  // top edge, and the bunting shrinks to leave the name room.
   .customizing {
-    .name-bar {
-      top: 3%;
+    .stage {
+      bottom: 48dvh;
+      justify-content: flex-end;
+      padding-bottom: 8px;
     }
-    .cake {
-      top: 30%;
+    .greeting {
+      display: none;
+    }
+    .bunting {
+      --drop: 18px;
+      i {
+        width: 18px;
+        height: 22px;
+      }
     }
   }
 }

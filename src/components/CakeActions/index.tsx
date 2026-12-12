@@ -1,24 +1,15 @@
-import type { CSSProperties, Dispatch, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import {
   TbAdjustments,
   TbFlame,
   TbFlameOff,
+  TbGift,
   TbInfoCircleFilled,
   TbPlayerPauseFilled,
   TbPlayerPlayFilled,
   TbPlayerStopFilled,
   TbShare3,
 } from "react-icons/tb";
-
-const buttonStyle: CSSProperties = {
-  color: "#ffffff",
-  opacity: 0.9,
-  borderWidth: 0,
-  display: "flex",
-  justifyContent: "center",
-  alignItems: "center",
-  backgroundColor: "#000000",
-};
 
 interface CakeActionsProps {
   run: boolean;
@@ -28,7 +19,10 @@ interface CakeActionsProps {
   toggleLightCandle: () => void;
   /** Missing on shared links, where the recipient cannot change the cake. */
   toggleCustomize?: () => void;
+  /** Wraps the cake up again. Missing when the cake comes without a gift. */
+  openGift?: () => void;
   share: () => void;
+  shareMode: boolean;
   customizing: boolean;
   setRun: Dispatch<SetStateAction<boolean>>;
   playing: boolean;
@@ -43,7 +37,9 @@ export const CakeActions = ({
   stop,
   toggleLightCandle,
   toggleCustomize,
+  openGift,
   share,
+  shareMode,
   customizing,
   setRun,
   playing,
@@ -54,59 +50,100 @@ export const CakeActions = ({
   const showStart = run || !playing || paused;
   const showPause = run || (playing && !paused);
   const showStop = run || playing;
+  const candleLabel = candleVisible ? "Blow out the candles" : "Light the candles";
+  const giftLabel = shareMode ? "Open the gift again" : "Preview the gift";
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "row",
-        justifyContent: "center",
-        gap: 16,
-        padding: 16,
-        height: 50,
-      }}
-    >
+    <div className="dock" role="toolbar" aria-label="Cake controls">
       {showStart && (
-        <button id="start" style={buttonStyle} onClick={start} disabled={run}>
+        <button
+          id="start"
+          className="dock-button primary"
+          onClick={start}
+          disabled={run}
+          title="Play the music and light the candles"
+          aria-label="Play the music and light the candles"
+        >
           <TbPlayerPlayFilled />
         </button>
       )}
       {showPause && (
-        <button id="pause" style={buttonStyle} onClick={pause} disabled={run}>
+        <button
+          id="pause"
+          className="dock-button"
+          onClick={pause}
+          disabled={run}
+          title="Pause the music"
+          aria-label="Pause the music"
+        >
           <TbPlayerPauseFilled />
         </button>
       )}
       {showStop && (
-        <button id="stop" style={buttonStyle} onClick={stop} disabled={run}>
+        <button
+          id="stop"
+          className="dock-button"
+          onClick={stop}
+          disabled={run}
+          title="Stop"
+          aria-label="Stop"
+        >
           <TbPlayerStopFilled />
         </button>
       )}
       <button
         id="toggle-candle"
-        style={buttonStyle}
+        className="dock-button"
         onClick={toggleLightCandle}
         disabled={run}
+        title={candleLabel}
+        aria-label={candleLabel}
       >
         {candleVisible ? <TbFlameOff /> : <TbFlame />}
       </button>
       {toggleCustomize && (run || !playing) && (
         <button
           id="customize"
-          style={buttonStyle}
+          className="dock-button"
           onClick={toggleCustomize}
           disabled={run}
           aria-pressed={customizing}
-          aria-label="Customize cake"
+          title="Customize"
+          aria-label="Customize"
         >
           <TbAdjustments />
         </button>
       )}
+      {openGift && (shareMode || !playing) && (
+        <button
+          id="gift"
+          className="dock-button"
+          onClick={openGift}
+          disabled={run}
+          title={giftLabel}
+          aria-label={giftLabel}
+        >
+          <TbGift />
+        </button>
+      )}
       {!run && !playing && (
-        <button id="user-guide" style={buttonStyle} onClick={() => setRun(true)}>
+        <button
+          id="user-guide"
+          className="dock-button"
+          onClick={() => setRun(true)}
+          title="Show the guide"
+          aria-label="Show the guide"
+        >
           <TbInfoCircleFilled />
         </button>
       )}
-      <button id="share" style={buttonStyle} onClick={run ? undefined : share}>
+      <button
+        id="share"
+        className="dock-button"
+        onClick={run ? undefined : share}
+        title="Copy the link to share"
+        aria-label="Copy the link to share"
+      >
         <TbShare3 />
       </button>
     </div>

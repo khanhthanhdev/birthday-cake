@@ -1,6 +1,6 @@
 # Birthday Cake
 
-A birthday card you send as a link. The sender designs a cake, adds a photo, a song or a voice message, and shares the link. The recipient lights the candles and blows them out into the microphone.
+A birthday card you send as a link. The sender designs a cake, decorates the room, adds a photo, a song or a voice message, wraps it all as a gift with a note inside, and shares the link. The recipient opens the gift (a box, a card, an envelope, a balloon, a music box or a fireworks rocket, each a three.js scene loaded on demand), then blows the candles out into the microphone.
 
 The app is a static React site served by a Cloudflare Worker. The Worker also stores uploaded photos, songs and voice messages in Cloudflare R2.
 

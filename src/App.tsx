@@ -8,6 +8,8 @@ import type { CakeConfig } from "./cake";
 import { Cake } from "./components/Cake";
 import { CakeActions } from "./components/CakeActions";
 import { CustomizePanel } from "./components/CustomizePanel";
+import { Backdrop } from "./components/Decorations";
+import { Gift } from "./components/Gift";
 import { Name } from "./components/Name";
 import { useBlowDetection } from "./hooks/useBlowDetection";
 import { mediaUrl } from "./media";
@@ -19,13 +21,13 @@ const Celebration = lazy(loadCelebration);
 const steps: Step[] = [
   {
     target: "#name",
-    content: "This is the input to enter the name.",
+    content: "Enter the name of the person the cake is for.",
     placement: "bottom",
     skipBeacon: true,
   },
   {
     target: "#candle",
-    content: "Blow on the Lightning port to extinguish the candle.",
+    content: "Blow into the microphone to put the candles out.",
     placement: "bottom",
   },
   {
@@ -51,7 +53,12 @@ const steps: Step[] = [
   {
     target: "#customize",
     content:
-      "Press customize to choose the flavor, candles, layers, topping and message, or add a photo, your own song or a voice message.",
+      "Press customize to design the cake, wrap it as a gift with a note inside, decorate the room, or add a photo, your own song or a voice message.",
+    placement: "top",
+  },
+  {
+    target: "#gift",
+    content: "Press the gift to see how they will unwrap it.",
     placement: "top",
   },
   {
@@ -60,6 +67,9 @@ const steps: Step[] = [
     placement: "top",
   },
 ];
+
+// A cake without a gift has no gift button to point at.
+const stepsWithoutGift = steps.filter((step) => step.target !== "#gift");
 
 const sharedSteps: Step[] = [
   {
@@ -83,18 +93,42 @@ const initial = decodeCake(params.get("c")) ?? {
   config: readConfig(params),
 };
 const initialShareMode = initial.shared;
+// A recipient finds the cake wrapped, unless it came without a gift.
+const initialWrapped = initialShareMode && initial.config.gift !== "none";
+
+// The tour starts by itself on a sender's first visit only. Browsers that
+// block storage show it every time.
+const TOUR_SEEN = "birthday-cake:tour-seen";
+const tourSeen = () => {
+  try {
+    return localStorage.getItem(TOUR_SEEN) !== null;
+  } catch {
+    return false;
+  }
+};
+const markTourSeen = () => {
+  try {
+    localStorage.setItem(TOUR_SEEN, "1");
+  } catch {
+    // Nothing to do: the tour starts again next time.
+  }
+};
 
 const focusName = (input: HTMLInputElement | null) =>
   setTimeout(() => input?.focus(), 0);
 
 function App() {
-  const [candleVisible, setCandleVisible] = useState(initialShareMode);
+  const [candleVisible, setCandleVisible] = useState(initialShareMode && !initialWrapped);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [run, setRun] = useState(true);
+  // A wrapped gift says "tap to open" itself, so it needs no tour.
+  const [run, setRun] = useState(initialShareMode ? !initialWrapped : !tourSeen());
   const [name, setName] = useState(initial.name);
   const [config, setConfig] = useState(initial.config);
   const [customizing, setCustomizing] = useState(false);
+  const [wrapped, setWrapped] = useState(initialWrapped);
+  // The candles were blown out, not just never lit.
+  const [wished, setWished] = useState(false);
   // An uploaded song that failed to load, usually because it expired.
   const [brokenAudio, setBrokenAudio] = useState("");
   const shareMode = initialShareMode;
@@ -103,7 +137,15 @@ function App() {
   const voiceRef = useRef<HTMLAudioElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
-  const showAnimations = shareMode || playing;
+  const showAnimations = playing || (shareMode && !wrapped);
+  const celebrating = shareMode || playing;
+  const hint = !celebrating
+    ? ""
+    : candleVisible
+      ? "Make a wish, then blow into the microphone"
+      : wished
+        ? `Wish made! Happy birthday${name ? `, ${name}` : ""}!`
+        : "";
   const songSrc =
     config.audio && config.audio !== brokenAudio
       ? mediaUrl(config.audio)
@@ -112,6 +154,7 @@ function App() {
   // Blowing out the candles pauses the song and plays the voice message.
   const candlesOut = useCallback(() => {
     setCandleVisible(false);
+    setWished(true);
     const voice = voiceRef.current;
     if (!voice) return;
     const audio = audioRef.current;
@@ -123,10 +166,11 @@ function App() {
     void voice.play().catch(() => {});
   }, []);
 
-  const toggleLightCandle = useCallback(
-    () => (candleVisible ? candlesOut() : setCandleVisible(true)),
-    [candleVisible, candlesOut]
-  );
+  const toggleLightCandle = useCallback(() => {
+    if (candleVisible) return candlesOut();
+    setCandleVisible(true);
+    setWished(false);
+  }, [candleVisible, candlesOut]);
 
   const start = useCallback(() => {
     audioRef.current?.play();
@@ -147,6 +191,7 @@ function App() {
     setPlaying(true);
     setPaused(false);
     setCandleVisible(true);
+    setWished(false);
     setCustomizing(false);
   }, []);
 
@@ -169,7 +214,7 @@ function App() {
     url.searchParams.set("c", encodeCake({ shared: true, name, config }));
     try {
       await navigator.clipboard.writeText(url.href);
-      toast("Copied to clipboard!");
+      toast("Link copied. Send it to the birthday star!");
     } catch {
       toast.error("Could not copy the link.");
     }
@@ -183,7 +228,8 @@ function App() {
     setPaused(true);
   }, []);
 
-  const stop = useCallback(() => {
+  // Ends the party: music off, candles out, as before anyone pressed start.
+  const reset = useCallback(() => {
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -193,12 +239,26 @@ function App() {
     setPlaying(false);
     setPaused(false);
     setCandleVisible(false);
-    focusName(nameRef.current);
+    setWished(false);
   }, []);
+
+  const stop = useCallback(() => {
+    reset();
+    focusName(nameRef.current);
+  }, [reset]);
+
+  // Wraps the cake up again: a recipient's replay, or a sender's preview.
+  const wrap = useCallback(() => {
+    reset();
+    setCustomizing(false);
+    setWrapped(true);
+  }, [reset]);
+  const unwrap = useCallback(() => setWrapped(false), []);
 
   const handleJoyrideEvent = useCallback((data: EventData) => {
     if (data.type === EVENTS.TOUR_END || data.action === ACTIONS.CLOSE) {
       setRun(false);
+      markTourSeen();
       focusName(nameRef.current);
     }
   }, []);
@@ -216,16 +276,19 @@ function App() {
 
   return (
     <div
-      className={customizing ? "customizing" : undefined}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100dvh",
-        justifyContent: "space-between",
-      }}
+      className={[
+        "app",
+        `scene-${config.scene}`,
+        candleVisible && "lit",
+        customizing && "customizing",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
+      <Backdrop config={config} />
+
       <Joyride
-        steps={shareMode ? sharedSteps : steps}
+        steps={shareMode ? sharedSteps : config.gift === "none" ? stepsWithoutGift : steps}
         run={run}
         continuous
         onEvent={handleJoyrideEvent}
@@ -241,7 +304,16 @@ function App() {
       />
       {config.voice && <audio src={mediaUrl(config.voice)} ref={voiceRef} preload="auto" />}
 
-      <div>
+      <div className="stage">
+        <div className="greeting">
+          {showAnimations ? (
+            <Suspense>
+              <Celebration part="title" />
+            </Suspense>
+          ) : (
+            <span>Happy Birthday</span>
+          )}
+        </div>
         <Name
           ref={nameRef}
           name={name}
@@ -252,26 +324,27 @@ function App() {
           onKeyDown={onKeyDown}
         />
         <Cake config={config} candleVisible={candleVisible} />
+        {showAnimations && (
+          <Suspense>
+            <Celebration part="confetti" />
+          </Suspense>
+        )}
       </div>
 
       {customizing && (
-        <CustomizePanel config={config} onChange={updateConfig} onClose={closeCustomize} />
+        <CustomizePanel
+          config={config}
+          onChange={updateConfig}
+          onPreview={wrap}
+          onClose={closeCustomize}
+        />
       )}
 
-      {showAnimations && (
-        <Suspense>
-          <Celebration />
-        </Suspense>
-      )}
+      <p className="hint" aria-live="polite">
+        {hint}
+      </p>
 
-      <div
-        style={{
-          position: "absolute",
-          bottom: "1.25%",
-          left: "50%",
-          transform: "translateX(-50%)",
-        }}
-      >
+      <div className="dock-wrap">
         <CakeActions
           run={run}
           start={start}
@@ -279,7 +352,9 @@ function App() {
           stop={stop}
           toggleLightCandle={toggleLightCandle}
           toggleCustomize={shareMode ? undefined : toggleCustomize}
+          openGift={config.gift === "none" ? undefined : wrap}
           share={share}
+          shareMode={shareMode}
           customizing={customizing}
           setRun={setRun}
           playing={playing}
@@ -287,6 +362,10 @@ function App() {
           candleVisible={candleVisible}
         />
       </div>
+
+      {wrapped && config.gift !== "none" && (
+        <Gift config={config} name={name} preview={!shareMode} onOpen={start} onDone={unwrap} />
+      )}
     </div>
   );
 }

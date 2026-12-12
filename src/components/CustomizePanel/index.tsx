@@ -1,13 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { TbMicrophone, TbPhoto, TbPlayerStopFilled, TbRefresh, TbUpload, TbX } from "react-icons/tb";
+import {
+  TbEye,
+  TbMicrophone,
+  TbPhoto,
+  TbPlayerStopFilled,
+  TbRefresh,
+  TbUpload,
+  TbX,
+} from "react-icons/tb";
 import { toast } from "react-toastify";
 import {
+  CANDLE_STYLES,
+  DECORATIONS,
   DEFAULT_CONFIG,
   FLAVORS,
+  GIFTS,
+  hasDecoration,
   MAX_CANDLES,
   MAX_LAYERS,
+  MAX_LETTER,
   MAX_MESSAGE,
+  MAX_SENDER,
+  SCENES,
   SONGS,
+  toggleDecoration,
   TOPPINGS,
 } from "../../cake";
 import type { CakeConfig } from "../../cake";
@@ -17,12 +33,25 @@ interface CustomizePanelProps {
   config: CakeConfig;
   /** Applies changes to the latest cake, so slow uploads do not undo newer edits. */
   onChange: (changes: Partial<CakeConfig>) => void;
+  /** Shows the gift the way the recipient will get it. */
+  onPreview: () => void;
   onClose: () => void;
 }
 
 type MediaKey = "photo" | "audio" | "voice";
 
-export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProps) => {
+// Sections stay mounted when their tab is hidden, so an upload or a recording
+// carries on while the sender looks at another tab.
+const TABS = [
+  { id: "cake", label: "Cake" },
+  { id: "gift", label: "Gift" },
+  { id: "scene", label: "Scene" },
+  { id: "sound", label: "Sound" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+export const CustomizePanel = ({ config, onChange, onPreview, onClose }: CustomizePanelProps) => {
+  const [tab, setTab] = useState<Tab>("cake");
   const [uploading, setUploading] = useState<MediaKey | null>(null);
   const [recording, setRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -116,7 +145,15 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </header>
 
-      <section>
+      <div className="customize-tabs" role="tablist">
+        {TABS.map(({ id, label }) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <section hidden={tab !== "cake"}>
         <h3>Flavor</h3>
         <div className="customize-row">
           {FLAVORS.map((flavor) => (
@@ -138,7 +175,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Colors</h3>
         <div className="customize-row">
           {(["sponge", "icing", "candle"] as const).map((key) => (
@@ -154,7 +191,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Candles: {config.candles}</h3>
         <div className="customize-row">
           <input
@@ -166,9 +203,21 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
             onChange={(e) => onChange({ candles: Number(e.target.value) })}
           />
         </div>
+        <div className="customize-row">
+          {CANDLE_STYLES.map((style) => (
+            <button
+              key={style.id}
+              className="chip"
+              aria-pressed={config.candleStyle === style.id}
+              onClick={() => onChange({ candleStyle: style.id })}
+            >
+              {style.label}
+            </button>
+          ))}
+        </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Layers</h3>
         <div className="customize-row">
           {Array.from({ length: MAX_LAYERS }, (_, i) => i + 1).map((layers) => (
@@ -184,7 +233,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Topping</h3>
         <div className="customize-row">
           {TOPPINGS.map((topping) => (
@@ -200,7 +249,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Message on cake</h3>
         <input
           type="text"
@@ -212,7 +261,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         />
       </section>
 
-      <section>
+      <section hidden={tab !== "cake"}>
         <h3>Photo on cake</h3>
         <div className="customize-row">
           {config.photo && <img className="thumb" src={mediaUrl(config.photo)} alt="" />}
@@ -242,7 +291,98 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "gift"}>
+        <h3>Wrapping</h3>
+        <p className="customize-hint">
+          What they open to find the cake. It takes your candle and icing colors.
+        </p>
+        <div className="customize-row">
+          {GIFTS.map((gift) => (
+            <button
+              key={gift.id}
+              className="chip"
+              aria-pressed={config.gift === gift.id}
+              onClick={() => onChange({ gift: gift.id })}
+            >
+              {gift.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* A note needs a wrapping to go in. */}
+      <section hidden={tab !== "gift" || config.gift === "none"}>
+        <h3>From</h3>
+        <input
+          type="text"
+          value={config.sender}
+          maxLength={MAX_SENDER}
+          placeholder="Your name"
+          aria-label="From"
+          onChange={(e) => onChange({ sender: e.target.value })}
+        />
+      </section>
+
+      <section hidden={tab !== "gift" || config.gift === "none"}>
+        <h3>
+          Note inside
+          <span>
+            {config.letter.length}/{MAX_LETTER}
+          </span>
+        </h3>
+        <textarea
+          rows={5}
+          value={config.letter}
+          maxLength={MAX_LETTER}
+          placeholder="A few words for them to read when they open it"
+          aria-label="Note inside"
+          onChange={(e) => onChange({ letter: e.target.value })}
+        />
+      </section>
+
+      <section hidden={tab !== "gift" || config.gift === "none"}>
+        <div className="customize-row">
+          <button className="chip" onClick={onPreview}>
+            <TbEye />
+            Preview as they see it
+          </button>
+        </div>
+      </section>
+
+      <section hidden={tab !== "scene"}>
+        <h3>Backdrop</h3>
+        <div className="customize-row">
+          {SCENES.map((scene) => (
+            <button
+              key={scene.id}
+              className="chip"
+              aria-pressed={config.scene === scene.id}
+              onClick={() => onChange({ scene: scene.id })}
+            >
+              <span className={`swatch scene-${scene.id}`} />
+              {scene.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section hidden={tab !== "scene"}>
+        <h3>Decorations</h3>
+        <div className="customize-row">
+          {DECORATIONS.map((decoration) => (
+            <button
+              key={decoration.id}
+              className="chip"
+              aria-pressed={hasDecoration(config, decoration.id)}
+              onClick={() => onChange({ decorations: toggleDecoration(config, decoration.id) })}
+            >
+              {decoration.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section hidden={tab !== "sound"}>
         <h3>Song</h3>
         <div className="customize-row">
           {SONGS.map((song) => (
@@ -281,7 +421,7 @@ export const CustomizePanel = ({ config, onChange, onClose }: CustomizePanelProp
         </div>
       </section>
 
-      <section>
+      <section hidden={tab !== "sound"}>
         <h3>Voice message</h3>
         <p className="customize-hint">Plays when the candles are blown out. Up to 30 seconds.</p>
         {config.voice && !recording && (
